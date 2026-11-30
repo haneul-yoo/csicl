@@ -22,7 +22,7 @@ def parse_args():
         'google/gemini-2.5-flash',
         'x-ai/grok-4-fast'
     ])
-    p.add_argument('--xicl-path', type=str, help='path to X-ICL setting (i.e., xicl_setting.csv)')
+    p.add_argument('--xicl-path', type=str, required=True, help='path to X-ICL setting (i.e., xicl_setting.csv)')
     p.add_argument('--per-category-cap', type=int, default=600)
     return p.parse_args()
 
@@ -45,13 +45,6 @@ def seed_all(seed: int):
         torch.cuda.manual_seed_all(seed)
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
-
-def disable_tqdm_if_not_tty():
-    try:
-        if not sys.stdout.isatty():
-            tqdm.__init__ = lambda *a, **k: None
-    except Exception:
-        pass
 
 def get_resume_index(resume_path: Path):
     if resume_path.exists():
@@ -130,21 +123,18 @@ def main():
     args = parse_args()
     out_dir = Path(args.out)
     setup_logging(out_dir)
-    disable_tqdm_if_not_tty()
     seed_all(args.seed)
 
     logging.info("Device: %s | CUDA: %s", "cuda" if torch.cuda.is_available() else "cpu", torch.cuda.is_available())
 
-    xicl_path = Path(args.xicl_setting)
+    xicl_path = Path(args.xicl_path)
     xicl_name = xicl_path.stem
-    with open(xicl_path, 'r') as f:
-        xicl_csv = f.read().strip()
 
     datasets = load_global_mmlu_as_df()
     client = get_openrouter_client(args.api_key) or os.getenv("OPENROUTER_API_KEY")
 
     logging.info(">>> X-ICL setting: %s", xicl_name)
-    base_messages = build_base_messages(xicl_csv)
+    base_messages = build_base_messages(xicl_path)
 
     for model_name in args.models:
         logging.info(">>> Model: %s", model_name)
@@ -177,7 +167,7 @@ def main():
             buffer_rows = []
             processed = 0
 
-            for idx, row in tqdm(df.iterrows(), total=n_total):
+            for idx, row in tqdm(df.iterrows(), total=n_total, disable=None):  # disable=None: no bar on non-TTY
                 if idx < start_idx:
                     continue
 
