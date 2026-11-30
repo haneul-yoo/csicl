@@ -22,7 +22,8 @@ These findings establish code-switching as a principled and robust approach for 
 ```bash
 python csicl_inference_openrouter.py \
   --out results \
-  --xicl-setting prompts/xicl_setting.csv \
+  --api-key "$OPENROUTER_API_KEY" \
+  --xicl-path prompts/xicl_setting.csv \
   --models google/gemini-2.5-flash x-ai/grok-4-fast \
   --per-category-cap 600
 ```
